@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Foundation — Application Administration</title>
 <link rel="stylesheet" href="/styles.css">
+
 <style>
 body{background:#f5f7fa}
 .admin{padding:45px 0}
@@ -18,29 +19,107 @@ body{background:#f5f7fa}
 .table-wrap{overflow:auto}
 .detail{white-space:pre-wrap;max-width:320px}
 .muted{color:#7b8798;font-size:12px}
+
+.owner-notice{
+  border-left:5px solid #c9a45c;
+  background:#fff;
+}
+.owner-notice .amount{
+  font-family:"Playfair Display",serif;
+  font-size:38px;
+  font-weight:700;
+  color:#0b1d3a;
+  margin:10px 0;
+}
+.owner-notice .notice-box{
+  background:#f5f7fa;
+  border:1px solid #e5e9ef;
+  padding:20px;
+  margin-top:18px;
+}
 </style>
 </head>
+
 <body>
+
 <div class="topline">
-<div class="wrap topline-inner">PRIVATE FOUNDATION ADMINISTRATION</div>
+<div class="wrap topline-inner">
+PRIVATE FOUNDATION ADMINISTRATION
+</div>
 </div>
 
 <main class="wrap admin">
+
 <p class="eyebrow">SECURE WORKSPACE</p>
+
 <h1>Grant application administration</h1>
-<p class="muted">This page is intended for authorized foundation administrators only. Keep the admin token private.</p>
+
+<p class="muted">
+This page is intended for authorized foundation administrators only.
+Keep the admin token private.
+</p>
+
+<!-- ADMINISTRATOR LOGIN -->
 
 <section class="admin-card">
-<label>Administrator access token
-<input id="token" type="password" autocomplete="off" placeholder="Paste ADMIN_TOKEN">
+
+<label>
+Administrator access token
+<input id="token" type="password" autocomplete="off"
+placeholder="Paste ADMIN_TOKEN">
 </label>
-<button class="btn navy" id="load" type="button">Load applications</button>
+
+<button class="btn navy" id="load" type="button">
+Load applications
+</button>
+
 <p id="msg" class="muted" role="status"></p>
+
 </section>
 
+<!-- PRIVATE WEBSITE OWNER NOTICE -->
+
+<section class="admin-card owner-notice"
+id="owner-notice" style="display:none;">
+
+<p class="eyebrow">PRIVATE OWNER NOTICE</p>
+
+<h2>Website Restoration</h2>
+
+<p>
+The website is temporarily offline while the database
+is upgraded and online operations are restored.
+</p>
+
+<div class="notice-box">
+
+<p class="muted" style="margin:0;">
+Owner restoration budget
+</p>
+
+<div class="amount">₦3,000</div>
+
+<p style="margin:0;">
+Required owner funding for the database upgrade
+and restoration of online operations.
+</p>
+
+</div>
+
+<p class="muted" style="margin-top:15px;">
+This notice is intended for the website owner.
+</p>
+
+</section>
+
+<!-- APPLICATIONS -->
+
 <section class="admin-card">
+
 <h2>Applications</h2>
+
 <div class="table-wrap">
+
 <table>
 <thead>
 <tr>
@@ -50,56 +129,83 @@ body{background:#f5f7fa}
 <th>Status / Update</th>
 </tr>
 </thead>
+
 <tbody id="rows">
-<tr><td colspan="4">Authenticate to load applications.</td></tr>
+<tr>
+<td colspan="4">Authenticate to load applications.</td>
+</tr>
 </tbody>
+
 </table>
+
 </div>
 </section>
+
 </main>
 
 <script>
 const token = document.querySelector("#token");
 const rows = document.querySelector("#rows");
 const msg = document.querySelector("#msg");
+const ownerNotice = document.querySelector("#owner-notice");
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
-"&":"&amp;","<":"&lt;",">":"&gt;",
-'"':"&quot;","'":"&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
 }[c]));
 
 window.applicationReferences = {};
 
 document.querySelector("#load").onclick = async () => {
+
   if (!token.value.trim()) {
-    msg.textContent = "Please enter your administrator access token.";
+    msg.textContent =
+      "Please enter your administrator access token.";
     return;
   }
 
   msg.textContent = "Loading applications...";
 
+  // Keep the private notice hidden until authentication succeeds.
+  ownerNotice.style.display = "none";
+
   try {
+
     const r = await fetch("/api/admin/list", {
-      headers: { Authorization: "Bearer " + token.value.trim() },
+      headers: {
+        Authorization: "Bearer " + token.value.trim()
+      },
       cache: "no-store"
     });
 
     const d = await r.json();
 
-    if (!r.ok) throw Error(d.error || "Unable to load applications.");
+    if (!r.ok) {
+      throw Error(d.error || "Unable to load applications.");
+    }
+
+    // Show the owner notice after successful authentication.
+    ownerNotice.style.display = "block";
 
     window.applicationReferences = {};
 
     rows.innerHTML = (d.applications || []).map(a => {
-      window.applicationReferences[a.id] = a.reference_number;
+
+      window.applicationReferences[a.id] =
+        a.reference_number;
 
       let details = {};
+
       try {
         details = JSON.parse(a.application_details || "{}");
       } catch {}
 
       return `
         <tr>
+
           <td>
             <b>${esc(a.reference_number)}</b><br>
             ${esc(a.full_name)}<br>
@@ -107,73 +213,126 @@ document.querySelector("#load").onclick = async () => {
             ${esc(a.phone)}<br>
             ${esc(a.country)}
           </td>
+
           <td>
             ${esc(details.pillar)}<br>
             ${esc(details.applicantType)}
           </td>
+
           <td>
             <b>${esc(details.projectTitle)}</b>
-            <div class="detail">${esc(details.description)}</div>
+
+            <div class="detail">
+              ${esc(details.description)}
+            </div>
+
             <b>Requested: USD ${esc(a.grant_amount)}</b>
           </td>
+
           <td>
+
             <select id="s-${Number(a.id)}">
-              ${["Submitted","Under review","Additional information required","Approved","Declined"].map(s =>
+              ${[
+                "Submitted",
+                "Under review",
+                "Additional information required",
+                "Approved",
+                "Declined"
+              ].map(s =>
                 `<option ${s === a.status ? "selected" : ""}>${s}</option>`
               ).join("")}
             </select>
-            <textarea id="m-${Number(a.id)}" rows="2"
-              placeholder="Optional message to applicant">${esc(a.admin_notes)}</textarea>
-            <button class="btn navy" onclick="updateStatus(${Number(a.id)})">
+
+            <textarea
+              id="m-${Number(a.id)}"
+              rows="2"
+              placeholder="Optional message to applicant"
+            >${esc(a.admin_notes)}</textarea>
+
+            <button
+              class="btn navy"
+              onclick="updateStatus(${Number(a.id)})"
+            >
               Save decision
             </button>
+
             <small>${esc(a.updated_at)}</small>
+
           </td>
+
         </tr>
       `;
-    }).join("") || '<tr><td colspan="4">No applications yet.</td></tr>';
 
-    msg.textContent = `Loaded ${(d.applications || []).length} applications.`;
+    }).join("") || `
+      <tr>
+        <td colspan="4">No applications yet.</td>
+      </tr>
+    `;
+
+    msg.textContent =
+      `Loaded ${(d.applications || []).length} applications.`;
 
   } catch (e) {
+
+    ownerNotice.style.display = "none";
+
     msg.textContent = e.message;
+
   }
 };
 
 window.updateStatus = async id => {
+
   const reference = window.applicationReferences[id];
 
   if (!reference) {
-    msg.textContent = "Application reference not found. Reload applications.";
+    msg.textContent =
+      "Application reference not found. Reload applications.";
     return;
   }
 
-  const status = document.querySelector("#s-" + id).value;
-  const note = document.querySelector("#m-" + id).value;
+  const status =
+    document.querySelector("#s-" + id).value;
+
+  const note =
+    document.querySelector("#m-" + id).value;
 
   try {
+
     const r = await fetch("/api/admin/update", {
       method: "POST",
+
       headers: {
         Authorization: "Bearer " + token.value.trim(),
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ reference, status, note })
+
+      body: JSON.stringify({
+        reference,
+        status,
+        note
+      })
     });
 
     const d = await r.json();
 
-    if (!r.ok) throw Error(d.error || "Update failed.");
+    if (!r.ok) {
+      throw Error(d.error || "Update failed.");
+    }
 
-    msg.textContent = "Application status updated. Email sent: " +
+    msg.textContent =
+      "Application status updated. Email sent: " +
       (d.emailSent ? "Yes" : "No");
 
     document.querySelector("#load").click();
 
   } catch (e) {
+
     msg.textContent = e.message;
+
   }
 };
 </script>
+
 </body>
 </html>
