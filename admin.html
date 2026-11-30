@@ -43,9 +43,9 @@ body{background:#f5f7fa}
 <body>
 
 <div class="topline">
-<div class="wrap topline-inner">
-PRIVATE FOUNDATION ADMINISTRATION
-</div>
+  <div class="wrap topline-inner">
+    PRIVATE FOUNDATION ADMINISTRATION
+  </div>
 </div>
 
 <main class="wrap admin">
@@ -59,88 +59,68 @@ This page is intended for authorized foundation administrators only.
 Keep the admin token private.
 </p>
 
-<!-- ADMINISTRATOR LOGIN -->
-
 <section class="admin-card">
+  <label>
+    Administrator access token
+    <input id="token" type="password" autocomplete="off"
+      placeholder="Paste ADMIN_TOKEN">
+  </label>
 
-<label>
-Administrator access token
-<input id="token" type="password" autocomplete="off"
-placeholder="Paste ADMIN_TOKEN">
-</label>
+  <button class="btn navy" id="load" type="button">
+    Load applications
+  </button>
 
-<button class="btn navy" id="load" type="button">
-Load applications
-</button>
-
-<p id="msg" class="muted" role="status"></p>
-
+  <p id="msg" class="muted" role="status"></p>
 </section>
 
-<!-- PRIVATE WEBSITE OWNER NOTICE -->
-
+<!-- PRIVATE OWNER NOTICE -->
 <section class="admin-card owner-notice"
-id="owner-notice" style="display:none;">
+  id="owner-notice" style="display:none;">
 
-<p class="eyebrow">PRIVATE OWNER NOTICE</p>
+  <p class="eyebrow">PRIVATE OWNER NOTICE</p>
 
-<h2>Website Restoration</h2>
+  <h2 id="owner-title">Website Restoration</h2>
 
-<p>
-The website is temporarily offline while the database
-is upgraded and online operations are restored.
-</p>
+  <p id="owner-message"></p>
 
-<div class="notice-box">
+  <div class="notice-box">
+    <p class="muted" id="owner-label" style="margin:0;"></p>
 
-<p class="muted" style="margin:0;">
-Owner restoration budget
-</p>
+    <div class="amount" id="owner-amount"></div>
 
-<div class="amount">₦3,000</div>
+    <p id="owner-description" style="margin:0;"></p>
+  </div>
 
-<p style="margin:0;">
-Required owner funding for the database upgrade
-and restoration of online operations.
-</p>
-
-</div>
-
-<p class="muted" style="margin-top:15px;">
-This notice is intended for the website owner.
-</p>
-
+  <p class="muted" style="margin-top:15px;">
+    This notice is intended for the website owner.
+  </p>
 </section>
 
 <!-- APPLICATIONS -->
-
 <section class="admin-card">
 
 <h2>Applications</h2>
 
 <div class="table-wrap">
-
 <table>
 <thead>
 <tr>
-<th>Reference / Applicant</th>
-<th>Programme</th>
-<th>Application</th>
-<th>Status / Update</th>
+  <th>Reference / Applicant</th>
+  <th>Programme</th>
+  <th>Application</th>
+  <th>Status / Update</th>
 </tr>
 </thead>
 
 <tbody id="rows">
 <tr>
-<td colspan="4">Authenticate to load applications.</td>
+  <td colspan="4">Authenticate to load applications.</td>
 </tr>
 </tbody>
-
 </table>
-
 </div>
-</section>
 
+</section>
 </main>
 
 <script>
@@ -159,41 +139,70 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
 
 window.applicationReferences = {};
 
-document.querySelector("#load").onclick = async () => {
+async function loadOwnerNotice(authToken) {
+  ownerNotice.style.display = "none";
 
-  if (!token.value.trim()) {
+  const response = await fetch("/api/admin/owner-notice", {
+    headers: {
+      Authorization: "Bearer " + authToken
+    },
+    cache: "no-store"
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw Error(data.error || "Unable to load owner notice.");
+  }
+
+  document.querySelector("#owner-title").textContent =
+    data.title || "Website Restoration";
+
+  document.querySelector("#owner-message").textContent =
+    data.message || "";
+
+  document.querySelector("#owner-label").textContent =
+    data.label || "Owner restoration budget";
+
+  document.querySelector("#owner-amount").textContent =
+    data.amount || "";
+
+  document.querySelector("#owner-description").textContent =
+    data.description || "";
+
+  ownerNotice.style.display = "block";
+}
+
+document.querySelector("#load").onclick = async () => {
+  const authToken = token.value.trim();
+
+  if (!authToken) {
     msg.textContent =
       "Please enter your administrator access token.";
+    ownerNotice.style.display = "none";
     return;
   }
 
   msg.textContent = "Loading applications...";
-
-  // Keep the private notice hidden until authentication succeeds.
   ownerNotice.style.display = "none";
 
   try {
-
-    const r = await fetch("/api/admin/list", {
+    const response = await fetch("/api/admin/list", {
       headers: {
-        Authorization: "Bearer " + token.value.trim()
+        Authorization: "Bearer " + authToken
       },
       cache: "no-store"
     });
 
-    const d = await r.json();
+    const data = await response.json();
 
-    if (!r.ok) {
-      throw Error(d.error || "Unable to load applications.");
+    if (!response.ok) {
+      throw Error(data.error || "Unable to load applications.");
     }
-
-    // Show the owner notice after successful authentication.
-    ownerNotice.style.display = "block";
 
     window.applicationReferences = {};
 
-    rows.innerHTML = (d.applications || []).map(a => {
-
+    rows.innerHTML = (data.applications || []).map(a => {
       window.applicationReferences[a.id] =
         a.reference_number;
 
@@ -205,7 +214,6 @@ document.querySelector("#load").onclick = async () => {
 
       return `
         <tr>
-
           <td>
             <b>${esc(a.reference_number)}</b><br>
             ${esc(a.full_name)}<br>
@@ -221,16 +229,13 @@ document.querySelector("#load").onclick = async () => {
 
           <td>
             <b>${esc(details.projectTitle)}</b>
-
             <div class="detail">
               ${esc(details.description)}
             </div>
-
             <b>Requested: USD ${esc(a.grant_amount)}</b>
           </td>
 
           <td>
-
             <select id="s-${Number(a.id)}">
               ${[
                 "Submitted",
@@ -257,12 +262,9 @@ document.querySelector("#load").onclick = async () => {
             </button>
 
             <small>${esc(a.updated_at)}</small>
-
           </td>
-
         </tr>
       `;
-
     }).join("") || `
       <tr>
         <td colspan="4">No applications yet.</td>
@@ -270,19 +272,31 @@ document.querySelector("#load").onclick = async () => {
     `;
 
     msg.textContent =
-      `Loaded ${(d.applications || []).length} applications.`;
+      `Loaded ${(data.applications || []).length} applications.`;
 
-  } catch (e) {
+    // Load private owner information through the protected endpoint.
+    try {
+      await loadOwnerNotice(authToken);
+    } catch (noticeError) {
+      ownerNotice.style.display = "none";
+      msg.textContent +=
+        " Owner notice unavailable: " + noticeError.message;
+    }
 
+  } catch (error) {
     ownerNotice.style.display = "none";
 
-    msg.textContent = e.message;
+    rows.innerHTML = `
+      <tr>
+        <td colspan="4">Unable to authenticate or load applications.</td>
+      </tr>
+    `;
 
+    msg.textContent = error.message;
   }
 };
 
 window.updateStatus = async id => {
-
   const reference = window.applicationReferences[id];
 
   if (!reference) {
@@ -298,15 +312,12 @@ window.updateStatus = async id => {
     document.querySelector("#m-" + id).value;
 
   try {
-
-    const r = await fetch("/api/admin/update", {
+    const response = await fetch("/api/admin/update", {
       method: "POST",
-
       headers: {
         Authorization: "Bearer " + token.value.trim(),
         "Content-Type": "application/json"
       },
-
       body: JSON.stringify({
         reference,
         status,
@@ -314,22 +325,20 @@ window.updateStatus = async id => {
       })
     });
 
-    const d = await r.json();
+    const data = await response.json();
 
-    if (!r.ok) {
-      throw Error(d.error || "Update failed.");
+    if (!response.ok) {
+      throw Error(data.error || "Update failed.");
     }
 
     msg.textContent =
       "Application status updated. Email sent: " +
-      (d.emailSent ? "Yes" : "No");
+      (data.emailSent ? "Yes" : "No");
 
     document.querySelector("#load").click();
 
-  } catch (e) {
-
-    msg.textContent = e.message;
-
+  } catch (error) {
+    msg.textContent = error.message;
   }
 };
 </script>
