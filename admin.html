@@ -19,24 +19,6 @@ body{background:#f5f7fa}
 .table-wrap{overflow:auto}
 .detail{white-space:pre-wrap;max-width:320px}
 .muted{color:#7b8798;font-size:12px}
-
-.owner-notice{
-  border-left:5px solid #c9a45c;
-  background:#fff;
-}
-.owner-notice .amount{
-  font-family:"Playfair Display",serif;
-  font-size:38px;
-  font-weight:700;
-  color:#0b1d3a;
-  margin:10px 0;
-}
-.owner-notice .notice-box{
-  background:#f5f7fa;
-  border:1px solid #e5e9ef;
-  padding:20px;
-  margin-top:18px;
-}
 </style>
 </head>
 
@@ -73,29 +55,6 @@ Keep the admin token private.
   <p id="msg" class="muted" role="status"></p>
 </section>
 
-<!-- PRIVATE OWNER NOTICE -->
-<section class="admin-card owner-notice"
-  id="owner-notice" style="display:none;">
-
-  <p class="eyebrow">PRIVATE OWNER NOTICE</p>
-
-  <h2 id="owner-title">Website Restoration</h2>
-
-  <p id="owner-message"></p>
-
-  <div class="notice-box">
-    <p class="muted" id="owner-label" style="margin:0;"></p>
-
-    <div class="amount" id="owner-amount"></div>
-
-    <p id="owner-description" style="margin:0;"></p>
-  </div>
-
-  <p class="muted" style="margin-top:15px;">
-    This notice is intended for the website owner.
-  </p>
-</section>
-
 <!-- APPLICATIONS -->
 <section class="admin-card">
 
@@ -127,7 +86,6 @@ Keep the admin token private.
 const token = document.querySelector("#token");
 const rows = document.querySelector("#rows");
 const msg = document.querySelector("#msg");
-const ownerNotice = document.querySelector("#owner-notice");
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;",
@@ -139,52 +97,16 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
 
 window.applicationReferences = {};
 
-async function loadOwnerNotice(authToken) {
-  ownerNotice.style.display = "none";
-
-  const response = await fetch("/api/admin/owner-notice", {
-    headers: {
-      Authorization: "Bearer " + authToken
-    },
-    cache: "no-store"
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw Error(data.error || "Unable to load owner notice.");
-  }
-
-  document.querySelector("#owner-title").textContent =
-    data.title || "Website Restoration";
-
-  document.querySelector("#owner-message").textContent =
-    data.message || "";
-
-  document.querySelector("#owner-label").textContent =
-    data.label || "Owner restoration budget";
-
-  document.querySelector("#owner-amount").textContent =
-    data.amount || "";
-
-  document.querySelector("#owner-description").textContent =
-    data.description || "";
-
-  ownerNotice.style.display = "block";
-}
-
 document.querySelector("#load").onclick = async () => {
   const authToken = token.value.trim();
 
   if (!authToken) {
     msg.textContent =
       "Please enter your administrator access token.";
-    ownerNotice.style.display = "none";
     return;
   }
 
   msg.textContent = "Loading applications...";
-  ownerNotice.style.display = "none";
 
   try {
     const response = await fetch("/api/admin/list", {
@@ -274,18 +196,7 @@ document.querySelector("#load").onclick = async () => {
     msg.textContent =
       `Loaded ${(data.applications || []).length} applications.`;
 
-    // Load private owner information through the protected endpoint.
-    try {
-      await loadOwnerNotice(authToken);
-    } catch (noticeError) {
-      ownerNotice.style.display = "none";
-      msg.textContent +=
-        " Owner notice unavailable: " + noticeError.message;
-    }
-
   } catch (error) {
-    ownerNotice.style.display = "none";
-
     rows.innerHTML = `
       <tr>
         <td colspan="4">Unable to authenticate or load applications.</td>
